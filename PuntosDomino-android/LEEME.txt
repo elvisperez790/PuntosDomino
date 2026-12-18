@@ -1,0 +1,34 @@
+PUNTOS DE DOMINO - COMO SACAR EL APK
+====================================
+
+Necesitas una computadora y una cuenta gratis de GitHub (github.com).
+
+1. Descomprime este zip en una carpeta.
+
+2. En github.com toca "New repository". Ponle de nombre PuntosDomino
+   y crea el repositorio (puede ser publico o privado).
+
+3. En la pagina del repositorio nuevo, toca "uploading an existing file".
+   Arrastra TODO el contenido de la carpeta descomprimida (las carpetas
+   app y .github y los demas archivos) y toca "Commit changes".
+
+4. Si no ves la carpeta .github (algunos sistemas la ocultan), crea el archivo
+   a mano: Add file > Create new file, escribe como nombre
+   .github/workflows/build.yml y pega dentro el contenido del archivo
+   workflow-build.yml. Luego "Commit changes".
+
+5. Entra a la pestana "Actions". La receta "Build APK" corre sola. Si no
+   arranco, ábrela y toca "Run workflow". Tarda unos 3 a 5 minutos.
+
+6. Cuando termine con la marca verde, abre esa ejecucion y baja hasta
+   "Artifacts". Descarga PuntosDomino-apk. Es un zip que trae app-debug.apk.
+
+7. Pasa app-debug.apk al celular (cable, Drive o WhatsApp), ábrelo y acepta
+   "instalar apps de origen desconocido" para ese programa. Si Play Protect
+   avisa, toca "Instalar de todos modos": la app es tuya y no esta en la
+   tienda.
+
+La app no pide permiso de internet. Las partidas se guardan en el telefono.
+
+Para cambiar algo de la pagina, edita app/src/main/assets/index.html y vuelve
+a subirlo: la receta genera un APK nuevo.

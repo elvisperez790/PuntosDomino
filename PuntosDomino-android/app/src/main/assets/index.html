@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f1512">
+<title>Puntos de dominó</title>
+<style>
+/* Diseño: el marcador es una ficha de dominó horizontal, una mitad por equipo. Sin internet, sin librerías. */
+:root{
+  --bg:#eeece4; --surface:#ffffff; --fg:#17211c; --muted:#5d6a62; --line:#d6d3c8; --field:#f7f5ee;
+  --tile:#fbf8ef; --tile-line:#2b2f2c;
+  --team0:#1d6fa5; --team1:#c4562b;
+  --btn:#17211c; --btn-fg:#ffffff; --danger:#b3261e; --win:#1f6b4f;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1512; --surface:#171f1b; --fg:#ecf1ed; --muted:#97a49b; --line:#2a352f; --field:#0f1512;
+    --tile:#1b2420; --tile-line:#8fa096;
+    --team0:#5bb0e8; --team1:#f08a5e;
+    --btn:#ecf1ed; --btn-fg:#0f1512; --danger:#ff8a80; --win:#6fd3a6;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--fg);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+.wrap{
+  max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:14px;
+  padding-top:calc(16px + env(safe-area-inset-top,0px));
+  padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+}
+.top{display:flex; align-items:center; justify-content:space-between; gap:12px}
+h1{margin:0; font-size:1.35rem; letter-spacing:.01em}
+h2{margin:0 0 10px; font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+button{font:inherit; cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--team0); outline-offset:2px}
+
+/* Marcador en forma de ficha */
+.tile{
+  position:relative; display:grid; grid-template-columns:1fr 1fr; overflow:hidden;
+  background:var(--tile); border:2px solid var(--tile-line); border-radius:20px;
+}
+.tile::after{
+  content:""; position:absolute; left:50%; top:16px; bottom:16px; width:2px;
+  background:var(--tile-line); transform:translateX(-1px); opacity:.55; pointer-events:none;
+}
+.half{--tc:var(--team0); padding:14px 12px 16px; min-width:0; display:flex; flex-direction:column; gap:8px}
+.half[data-t="1"]{--tc:var(--team1)}
+.name{
+  width:100%; min-width:0; font:600 1rem/1.2 inherit; font-family:inherit; text-align:center; color:var(--fg);
+  background:transparent; border:0; border-bottom:1.5px dashed var(--line); border-radius:0; padding:6px 2px;
+}
+.score{
+  font-size:clamp(3.2rem,17vw,4.8rem); font-weight:800; line-height:1; text-align:center; color:var(--tc);
+  font-variant-numeric:tabular-nums; padding:6px 0 2px;
+}
+.bar{height:8px; border-radius:99px; background:var(--line); overflow:hidden}
+.bar span{display:block; height:100%; width:0; background:var(--tc); border-radius:99px; transition:width .25s ease}
+.rest{text-align:center; font-size:.85rem; color:var(--muted); font-variant-numeric:tabular-nums}
+
+.winner{
+  border:2px solid var(--win); color:var(--win); border-radius:14px; padding:12px 14px;
+  font-weight:700; text-align:center; background:var(--surface);
+}
+
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:14px}
+.goal{display:flex; align-items:center; justify-content:space-between; gap:12px}
+.goal label{font-weight:600}
+.goal input{width:120px}
+
+.row2{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px}
+.f{display:flex; flex-direction:column; gap:6px; min-width:0}
+.f span{font-size:.85rem; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+input[type=number]{
+  width:100%; min-height:50px; font:600 1.3rem/1 inherit; font-family:inherit; text-align:center; color:var(--fg);
+  background:var(--field); border:1px solid var(--line); border-radius:12px; padding:0 8px;
+  font-variant-numeric:tabular-nums;
+}
+.primary{
+  width:100%; min-height:50px; border:0; border-radius:12px; padding:0 18px;
+  background:var(--btn); color:var(--btn-fg); font-weight:700; font-size:1rem;
+}
+.primary:active{transform:scale(.99)}
+.ghost{
+  min-height:40px; padding:0 14px; border-radius:10px; background:transparent; color:var(--fg);
+  border:1px solid var(--line); font-weight:600; font-size:.9rem;
+}
+.ghost.danger{color:var(--danger); border-color:var(--danger)}
+
+.quick{display:grid; grid-template-columns:110px 1fr; gap:10px; align-items:end}
+.picker{margin-top:14px; padding-top:14px; border-top:1px dashed var(--line)}
+.picker p{margin:0 0 10px; font-weight:600}
+.teamBtn{
+  min-height:56px; border-radius:12px; border:2px solid var(--tc); background:transparent; color:var(--tc);
+  font-weight:800; font-size:1rem; padding:0 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+.teamBtn.t0{--tc:var(--team0)} .teamBtn.t1{--tc:var(--team1)}
+
+ol{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px}
+.r{border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; background:var(--field)}
+.rtop{display:flex; justify-content:space-between; gap:8px; align-items:baseline}
+.rlabel{font-weight:700}
+.rcum{font-size:.8rem; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right}
+.pts{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+.pt{display:flex; justify-content:space-between; gap:8px; min-width:0; font-variant-numeric:tabular-nums}
+.pt .n{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted)}
+.pt .v{font-weight:800}
+.pt.t0 .v{color:var(--team0)} .pt.t1 .v{color:var(--team1)}
+.pt.zero .v{color:var(--muted); font-weight:500}
+.ract{display:flex; gap:8px; justify-content:flex-end}
+.empty{margin:0; color:var(--muted)}
+.note{margin:4px 0 0; text-align:center; font-size:.8rem; color:var(--muted)}
+
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%); z-index:20; max-width:calc(100% - 32px);
+  bottom:calc(20px + env(safe-area-inset-bottom,0px));
+  background:var(--fg); color:var(--bg); border-radius:12px; padding:10px 16px; font-weight:600; text-align:center;
+}
+[hidden]{display:none !important}
+@media (prefers-reduced-motion: reduce){ .bar span{transition:none} }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <h1>Puntos de dominó</h1>
+    <button id="btnNew" class="ghost" type="button">Nueva partida</button>
+  </header>
+
+  <section class="tile" aria-label="Marcador">
+    <div class="half" data-t="0">
+      <input class="name" id="name0" type="text" maxlength="20" aria-label="Nombre del equipo 1" autocomplete="off">
+      <div class="score" id="score0">0</div>
+      <div class="bar"><span id="bar0"></span></div>
+      <div class="rest" id="rest0"></div>
+    </div>
+    <div class="half" data-t="1">
+      <input class="name" id="name1" type="text" maxlength="20" aria-label="Nombre del equipo 2" autocomplete="off">
+      <div class="score" id="score1">0</div>
+      <div class="bar"><span id="bar1"></span></div>
+      <div class="rest" id="rest1"></div>
+    </div>
+  </section>
+
+  <div id="winner" class="winner" role="status" hidden></div>
+
+  <section class="panel goal">
+    <label for="goal">Meta de puntos</label>
+    <input id="goal" type="number" inputmode="numeric" min="1" max="99999">
+  </section>
+
+  <section class="panel">
+    <h2>Agregar ronda</h2>
+    <div class="row2">
+      <label class="f"><span id="lab0"></span><input id="in0" type="number" inputmode="numeric" min="0" max="99999" placeholder="0"></label>
+      <label class="f"><span id="lab1"></span><input id="in1" type="number" inputmode="numeric" min="0" max="99999" placeholder="0"></label>
+    </div>
+    <button id="btnAdd" class="primary" type="button">Agregar ronda</button>
+  </section>
+
+  <section class="panel">
+    <h2>Suma rápida (paso corrido)</h2>
+    <div class="quick">
+      <label class="f"><span>Cantidad</span><input id="bonus" type="number" inputmode="numeric" min="1" max="99999"></label>
+      <button id="btnQuick" class="primary" type="button">Sumar +25</button>
+    </div>
+    <div id="picker" class="picker" hidden>
+      <p>¿A qué equipo le sumas <span id="pickAmt"></span>?</p>
+      <div class="row2">
+        <button id="pick0" class="teamBtn t0" type="button"></button>
+        <button id="pick1" class="teamBtn t1" type="button"></button>
+      </div>
+      <button id="pickCancel" class="ghost" type="button">Cancelar</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Historial</h2>
+    <p id="empty" class="empty">Todavía no hay rondas. Agrega la primera arriba.</p>
+    <ol id="history"></ol>
+  </section>
+
+  <p class="note">Todo se guarda en este teléfono y funciona sin internet.</p>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  var KEY = 'domino-puntos-v1';
+  var $ = function (id) { return document.getElementById(id); };
+
+  function defaults() {
+    return { teams: ['Nosotros', 'Ellos'], goal: 200, bonus: 25, rounds: [], nextId: 1 };
+  }
+  function clamp(n) { return Math.max(0, Math.min(99999, n)); }
+  function num(v) {
+    var n = parseInt(v, 10);
+    return isFinite(n) ? clamp(n) : 0;
+  }
+  function load() {
+    var d = defaults();
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return d;
+      var o = JSON.parse(raw);
+      if (o && Array.isArray(o.teams) && o.teams.length === 2) d.teams = [String(o.teams[0]), String(o.teams[1])];
+      if (o && o.goal > 0) d.goal = clamp(o.goal | 0) || d.goal;
+      if (o && o.bonus > 0) d.bonus = clamp(o.bonus | 0) || d.bonus;
+      if (o && Array.isArray(o.rounds)) {
+        d.rounds = o.rounds.filter(function (r) { return r && isFinite(r.a) && isFinite(r.b); })
+          .map(function (r, i) { return { id: r.id || i + 1, a: clamp(r.a | 0), b: clamp(r.b | 0), kind: r.kind === 'bonus' ? 'bonus' : 'ronda' }; });
+      }
+      var maxId = 0;
+      d.rounds.forEach(function (r) { if (r.id > maxId) maxId = r.id; });
+      d.nextId = maxId + 1;
+    } catch (e) { /* sin almacenamiento: la app funciona igual, solo no recuerda */ }
+    return d;
+  }
+  var state = load();
+  var editingId = null;
+  var confirmDel = null;
+
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignorar */ }
+  }
+  function nm(i) { return (state.teams[i] || '').trim() || ('Equipo ' + (i + 1)); }
+  function totals() {
+    var t = [0, 0];
+    state.rounds.forEach(function (r) { t[0] += r.a; t[1] += r.b; });
+    return t;
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function field(id, text, val) {
+    var l = el('label', 'f');
+    l.appendChild(el('span', '', text));
+    var inp = document.createElement('input');
+    inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = '0'; inp.max = '99999';
+    inp.id = id; inp.value = val;
+    l.appendChild(inp);
+    return l;
+  }
+
+  var toastTimer;
+  function flash(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  function renderScore() {
+    var t = totals(), g = state.goal;
+    for (var i = 0; i < 2; i++) {
+      $('score' + i).textContent = t[i];
+      $('bar' + i).style.width = Math.min(100, (t[i] / g) * 100) + '%';
+      $('rest' + i).textContent = t[i] >= g ? 'Meta alcanzada' : 'Faltan ' + (g - t[i]);
+      $('lab' + i).textContent = nm(i);
+      $('pick' + i).textContent = nm(i);
+    }
+    var w = $('winner');
+    if (t[0] >= g || t[1] >= g) {
+      var who = t[0] > t[1] ? 0 : (t[1] > t[0] ? 1 : -1);
+      w.textContent = who < 0 ? 'Empate a ' + t[0] + ' puntos' : 'Ganó ' + nm(who) + ' con ' + t[who] + ' puntos';
+      w.hidden = false;
+    } else {
+      w.hidden = true;
+    }
+    $('btnQuick').textContent = 'Sumar +' + state.bonus;
+    $('pickAmt').textContent = '+' + state.bonus;
+  }
+
+  function renderHistory() {
+    var ol = $('history');
+    ol.textContent = '';
+    var rs = state.rounds;
+    $('empty').hidden = rs.length > 0;
+    var c0 = 0, c1 = 0, n = 0;
+    var info = rs.map(function (r) {
+      c0 += r.a; c1 += r.b;
+      var label;
+      if (r.kind === 'bonus') { label = 'Paso corrido'; } else { n++; label = 'Ronda ' + n; }
+      return { label: label, c0: c0, c1: c1 };
+    });
+    for (var i = rs.length - 1; i >= 0; i--) {
+      (function (r, f) {
+        var li = el('li', 'r');
+        var top = el('div', 'rtop');
+        top.appendChild(el('span', 'rlabel', f.label));
+        top.appendChild(el('span', 'rcum', 'Acumulado ' + f.c0 + ' – ' + f.c1));
+        li.appendChild(top);
+
+        if (editingId === r.id) {
+          var row = el('div', 'row2');
+          row.style.marginBottom = '0';
+          row.appendChild(field('e0', nm(0), r.a));
+          row.appendChild(field('e1', nm(1), r.b));
+          li.appendChild(row);
+          var act = el('div', 'ract');
+          var cancel = el('button', 'ghost', 'Cancelar');
+          cancel.type = 'button';
+          cancel.onclick = function () { editingId = null; renderHistory(); };
+          var ok = el('button', 'ghost', 'Guardar');
+          ok.type = 'button';
+          ok.onclick = function () {
+            r.a = num($('e0').value); r.b = num($('e1').value);
+            editingId = null; save(); renderAll(); flash('Ronda actualizada');
+          };
+          act.appendChild(cancel); act.appendChild(ok);
+          li.appendChild(act);
+        } else {
+          var pts = el('div', 'pts');
+          [r.a, r.b].forEach(function (v, k) {
+            var p = el('div', 'pt t' + k + (v === 0 ? ' zero' : ''));
+            p.appendChild(el('span', 'n', nm(k)));
+            p.appendChild(el('span', 'v', '+' + v));
+            pts.appendChild(p);
+          });
+          li.appendChild(pts);
+          var act2 = el('div', 'ract');
+          var edit = el('button', 'ghost', 'Editar');
+          edit.type = 'button';
+          edit.onclick = function () { editingId = r.id; confirmDel = null; renderHistory(); };
+          var del = el('button', 'ghost danger', confirmDel === r.id ? '¿Borrar?' : 'Borrar');
+          del.type = 'button';
+          del.onclick = function () {
+            if (confirmDel !== r.id) { confirmDel = r.id; renderHistory(); return; }
+            state.rounds = state.rounds.filter(function (x) { return x.id !== r.id; });
+            confirmDel = null; save(); renderAll(); flash('Ronda borrada');
+          };
+          act2.appendChild(edit); act2.appendChild(del);
+          li.appendChild(act2);
+        }
+        ol.appendChild(li);
+      })(rs[i], info[i]);
+    }
+  }
+
+  function renderAll() { renderScore(); renderHistory(); }
+
+  function addRound(a, b, kind) {
+    state.rounds.push({ id: state.nextId++, a: a, b: b, kind: kind });
+    confirmDel = null;
+    save(); renderAll();
+  }
+
+  // Nombres de los equipos
+  [0, 1].forEach(function (i) {
+    var inp = $('name' + i);
+    inp.value = state.teams[i];
+    inp.placeholder = 'Equipo ' + (i + 1);
+    inp.addEventListener('input', function () {
+      state.teams[i] = inp.value; save(); renderScore(); renderHistory();
+    });
+  });
+
+  // Meta
+  var goalInp = $('goal');
+  goalInp.value = state.goal;
+  goalInp.addEventListener('change', function () {
+    var g = num(goalInp.value);
+    if (g < 1) { goalInp.value = state.goal; flash('La meta debe ser mayor que 0'); return; }
+    state.goal = g; goalInp.value = g; save(); renderScore();
+  });
+
+  // Agregar ronda
+  function submitRound() {
+    var a = num($('in0').value), b = num($('in1').value);
+    if (!a && !b) { flash('Escribe los puntos de al menos un equipo'); $('in0').focus(); return; }
+    addRound(a, b, 'ronda');
+    $('in0').value = ''; $('in1').value = '';
+    flash('Ronda agregada');
+  }
+  $('btnAdd').addEventListener('click', submitRound);
+  ['in0', 'in1'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) { if (e.key === 'Enter') submitRound(); });
+  });
+
+  // Suma rápida
+  var bonusInp = $('bonus');
+  bonusInp.value = state.bonus;
+  bonusInp.addEventListener('change', function () {
+    var v = num(bonusInp.value);
+    if (v < 1) { bonusInp.value = state.bonus; flash('La cantidad debe ser mayor que 0'); return; }
+    state.bonus = v; bonusInp.value = v; save(); renderScore();
+  });
+  $('btnQuick').addEventListener('click', function () {
+    var v = num(bonusInp.value);
+    if (v < 1) { flash('Escribe una cantidad mayor que 0'); return; }
+    state.bonus = v; save(); renderScore();
+    $('picker').hidden = false;
+  });
+  [0, 1].forEach(function (i) {
+    $('pick' + i).addEventListener('click', function () {
+      var v = state.bonus;
+      addRound(i === 0 ? v : 0, i === 1 ? v : 0, 'bonus');
+      $('picker').hidden = true;
+      flash('+' + v + ' para ' + nm(i));
+    });
+  });
+  $('pickCancel').addEventListener('click', function () { $('picker').hidden = true; });
+
+  // Nueva partida (dos toques)
+  var armed = false, armTimer;
+  function disarm() { armed = false; $('btnNew').textContent = 'Nueva partida'; }
+  $('btnNew').addEventListener('click', function () {
+    if (!armed) {
+      armed = true; $('btnNew').textContent = '¿Seguro? Toca de nuevo';
+      clearTimeout(armTimer); armTimer = setTimeout(disarm, 4000);
+      return;
+    }
+    clearTimeout(armTimer); disarm();
+    state.rounds = []; state.nextId = 1; editingId = null; confirmDel = null;
+    $('picker').hidden = true;
+    save(); renderAll(); flash('Partida nueva');
+  });
+
+  // Seleccionar el número al tocar un campo numérico
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'INPUT' && t.type === 'number') { try { t.select(); } catch (err) { /* ignorar */ } }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
